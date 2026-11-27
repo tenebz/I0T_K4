@@ -104,6 +104,12 @@
         setTimeout(sekali, 80);
     };
 
+    const JEDA_STATUS_MS = 5000;
+    const KUNCI_SIDEBAR = 'aquasense:sidebar-mini';
+    const bacaSidebarMini = () => {
+        try { return window.localStorage.getItem(KUNCI_SIDEBAR) === '1'; } catch (e) { return false; }
+    };
+
     const introSudahDilihat = () => {
         try { return window.sessionStorage.getItem(KUNCI_INTRO) === '1'; } catch (e) { return false; }
     };
@@ -229,6 +235,14 @@
         return '';
     }
 
+    // Satu baris pendek untuk tabel History; angkanya sudah ada di kolom sensor.
+    function ringkasEval(e) {
+        const nama = (a) => joinId(a.map((s) => s.lower));
+        if (e.bad.length) return cap(nama(e.bad)) + ' outside safe limits';
+        if (e.warn.length) return 'Near limit: ' + nama(e.warn);
+        return 'All parameters normal';
+    }
+
     function evalTrial(SENSORS, t) {
         const bad = [];
         const warn = [];
@@ -249,6 +263,9 @@
         return SENSORS.every((s) => level(s, rataRata[s.key]) !== 'bad');
     }
 
+    // Baris "Server" di panel Status perangkat mengikuti hasil permintaan terakhir.
+    const kabarServer = (ok) => window.dispatchEvent(new CustomEvent('status-server', { detail: ok }));
+
     async function kirim(url, body, method) {
         let res;
         try {
@@ -259,10 +276,13 @@
             if (method !== 'GET') opts.body = JSON.stringify(body || {});
             res = await fetch(url, opts);
         } catch (e) {
+            kabarServer(false);
             const err = new Error('The server is not responding. Check your connection, then try again.');
             err.data = null;
             throw err;
         }
+        // 5xx (termasuk halaman galat tunnel) berarti server aplikasi tidak menjawab.
+        kabarServer(res.status < 500);
         let json = null;
         try { json = await res.json(); } catch (e) { /* bukan JSON */ }
         if (!res.ok) {
@@ -285,11 +305,12 @@
         const uiTimers = [];
 
         const NAV = [
-            { id: 'ringkasan', label: 'Dashboard', icon: 'dash', view: 'dashboard', target: null },
+            { id: 'ringkasan', label: 'Dashboard', pendek: 'Home', icon: 'dash', view: 'dashboard', target: null },
             // Grafik dipindah dari Dashboard ke halaman sendiri; data tetap di History & Evaluation.
-            { id: 'grafik', label: 'Real-time Chart', icon: 'chart', view: 'grafik', target: null },
+            { id: 'grafik', label: 'Real-time Chart', pendek: 'Chart', icon: 'chart', view: 'grafik', target: null },
             { id: 'riwayat', label: 'History', icon: 'history', view: 'riwayat', target: null },
             { id: 'evaluasi', label: 'Evaluation', icon: 'table', view: 'evaluasi', target: null },
+            { id: 'sinkron', label: 'Sync', icon: 'sync', view: 'sinkron', target: null },
         ];
 
         return {
@@ -309,6 +330,7 @@
             trialDetailLoading: false,
             barisTampil: BARIS_PER_TAHAP,   // jumlah baris History yang sudah digambar   // percobaan trial selesai sedang dimuat untuk dialog detail
             sidebarOpen: layarLebar(),   // laptop: kolom terbuka; HP/tablet: laci tertutup
+            sidebarMini: bacaSidebarMini(),   // laptop: kolom diciutkan jadi ikon saja
             settingsOpen: false,
             prefs: bacaPengaturan(),
             themeOptions: [
@@ -316,6 +338,18 @@
                 { id: 'dark', label: 'Dark' },
                 { id: 'system', label: 'System' },
             ],
+            dataLepas: [],          // pembacaan tanpa nama sampel (halaman Sync)
+            lepasDilewati: [],      // id yang tidak dicentang; sisanya ikut disimpan
+            namaData: '',
+            namaDataError: '',
+            menyimpanData: false,
+            gagalMuatLepas: false,
+            geserAktif: null,    // lensa yang sedang diseret: 'tema' atau 'dock'
+            geserPos: 0,
+            geserAwal: null,
+            mengakhiriTrial: false,
+            geserBaru: false,    // klik yang menyusul seretan diabaikan
+            serverOk: navigator.onLine !== false,
             nav: 'ringkasan',
             notifOpen: false,
             notifRead: false,
@@ -359,6 +393,18 @@
                 };
                 dengar(mqLebar, (e) => { this.sidebarOpen = e.matches; });
 
+                // Online/offline mengikuti data dari ESP: status dibaca ulang tiap beberapa detik.
+                uiTimers.push(setInterval(() => this.cekPerangkat(), JEDA_STATUS_MS));
+                this.$watch('view', (v) => {
+                    if (v !== 'sinkron') return;
+                    this.showInputDetected = false;
+                    this.muatDataLepas();
+                });
+
+                window.addEventListener('status-server', (e) => { this.serverOk = e.detail; });
+                window.addEventListener('offline', () => { this.serverOk = false; });
+                window.addEventListener('online', () => { this.serverOk = true; });
+
                 // Tinggi topbar berubah saat isinya membungkus di layar sempit; sidebar memakainya.
                 const topbar = this.$root.querySelector('.topbar');
                 if (topbar && 'ResizeObserver' in window) {
@@ -370,6 +416,17 @@
 
             /* ---------- Settings tampilan ---------- */
             isWide() { return layarLebar(); },
+            // Chip status di topbar: tampilkan panel Status perangkat (HP: laci; laptop: lebarkan kolom).
+            bukaStatus() {
+                if (!layarLebar()) { this.sidebarOpen = true; return; }
+                if (this.sidebarMini) this.toggleSidebar();
+            },
+            // Laptop: ciutkan/lebarkan kolom. HP/tablet: buka/tutup laci.
+            toggleSidebar() {
+                if (!layarLebar()) { this.sidebarOpen = !this.sidebarOpen; return; }
+                this.sidebarMini = !this.sidebarMini;
+                try { window.localStorage.setItem(KUNCI_SIDEBAR, this.sidebarMini ? '1' : '0'); } catch (e) { /* mode privat */ }
+            },
             // Teks bantuan Settings: jadwal tema "System" dan tema yang sedang dipakai sekarang.
             systemThemeHint() {
                 const sekarang = siangHari() ? 'light' : 'dark';
@@ -379,6 +436,52 @@
                 this.prefs = rapikanPengaturan({ ...this.prefs, [key]: value });
                 terapkanPengaturan(this.prefs);
                 simpanPengaturan(this.prefs);
+            },
+            // Lensa kaca (pemilih tema & dock bawah): ketuk pilihan, atau seret lalu lepas di tujuan.
+            posisiLensa(jenis) {
+                if (this.geserAktif === jenis) return this.geserPos;
+                if (jenis === 'tema') return this.themeOptions.findIndex((t) => t.id === this.prefs.theme);
+                return Math.max(0, NAV.findIndex((n) => n.id === this.nav));
+            },
+            get themePos() { return this.posisiLensa('tema'); },
+            get dockPos() { return this.posisiLensa('dock'); },
+            geserMulai(e, jenis) {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                const n = jenis === 'tema' ? this.themeOptions.length : NAV.length;
+                const lebar = (e.currentTarget.getBoundingClientRect().width - 8) / n; // 8 = padding kiri+kanan
+                this.geserBaru = false;
+                this.geserAwal = { jenis, n, id: e.pointerId, x: e.clientX, pos: this.posisiLensa(jenis), lebar };
+            },
+            geserJalan(e) {
+                const a = this.geserAwal;
+                if (!a || e.pointerId !== a.id) return;
+                if (e.buttons === 0) { this.geserSelesai(true); return; }
+                const dx = e.clientX - a.x;
+                if (!this.geserAktif) {
+                    if (Math.abs(dx) < 6) return;
+                    this.geserPos = a.pos;
+                    this.geserAktif = a.jenis;
+                    try { e.currentTarget.setPointerCapture(a.id); } catch (x) { /* penunjuk sudah lepas */ }
+                }
+                // Di ujung lensa masih ikut sedikit (terasa kenyal), tidak berhenti mendadak.
+                const x = a.pos + dx / a.lebar;
+                const maks = a.n - 1;
+                this.geserPos = x < 0 ? x * 0.2 : (x > maks ? maks + (x - maks) * 0.2 : x);
+            },
+            geserSelesai(batal) {
+                const a = this.geserAwal;
+                this.geserAwal = null;
+                if (!a || !this.geserAktif) return;
+                const i = Math.max(0, Math.min(a.n - 1, Math.round(this.geserPos)));
+                this.geserAktif = null;
+                if (batal) return;
+                this.geserBaru = true;
+                setTimeout(() => { this.geserBaru = false; }, 50);
+                if (a.jenis === 'tema') this.setPref('theme', this.themeOptions[i].id);
+                else this.pickNav(this.navs[i]);
+            },
+            geserKlik(e) {
+                if (this.geserBaru) { e.preventDefault(); e.stopPropagation(); }
             },
             resetPrefs() {
                 this.prefs = { ...PENGATURAN_DEFAULT };
@@ -529,11 +632,11 @@
             // Panel Device memakai keadaan yang sama dengan chip di topbar (online / off / offline),
             // supaya keduanya tidak pernah bertentangan. Trial aktif tampil terpisah di baris "Sample".
             get deviceStatus() {
-                if (!this.online) return 'Offline';
-                return this.power === 'off' ? 'Off' : 'Online';
+                if (!this.online) return 'Belum terhubung';
+                return this.power === 'off' ? 'Mati' : 'Terhubung';
             },
-            get deviceStatusClass() {
-                return this.showOnline ? 'tag-ok' : 'tag-offline';
+            get dataTerakhir() {
+                return this.cur ? this.cur.tanggal + ', ' + this.cur.jam + ' WIB' : 'Belum ada data';
             },
             get showOnline() { return this.online && this.power !== 'off'; },
             get showPowerOff() { return this.online && this.power === 'off'; },
@@ -591,8 +694,6 @@
                     return {
                         key: s.key, nama: s.nama, satuan: s.satuan, rangeTxt: s.range,
                         valTxt: fmt(v, s.dec), isBad: bad,
-                        tile: bad ? 'tile-bad' : 'tile-' + s.key,
-                        lineColor: bad ? 'var(--bad)' : 'var(--sensor, var(--primary))',
                         up: !same && delta > 0,
                         deltaTxt: same ? '0' : fmt(Math.abs(delta), s.dec),
                         deltaWord: !prev ? 'first trial'
@@ -688,13 +789,13 @@
                     const cell = (s) => {
                         const v = t[s.key];
                         const lv = level(s, v);
-                        return { txt: fmt(v, s.dec) + arrowFor(s, v, lv), cls: lv };
+                        return { val: fmt(v, s.dec), mark: arrowFor(s, v, lv).trim(), cls: lv };
                     };
                     const cells = {};
                     SENSORS.forEach((s) => { cells[s.key] = cell(s); });
                     return {
                         no: t.no, noPad: pad2(t.no), tanggal: t.tanggal, jam: t.jam + ' WIB',
-                        cells, baik: e.baik, evaluasi: e.text,
+                        cells, baik: e.baik, ringkas: ringkasEval(e),
                         hay: ('trial t' + pad2(t.no) + ' ' + t.no + ' ' + pad2(t.no) + ' ' + t.tanggal + ' ' + t.jam + ' ' + e.text + ' ' + (e.baik ? 'good' : 'poor')).toLowerCase(),
                     };
                 });
@@ -782,7 +883,7 @@
                     const cell = (s) => {
                         const v = t[s.key];
                         const lv = level(s, v);
-                        return { txt: fmt(v, s.dec) + arrowFor(s, v, lv), cls: lv };
+                        return { val: fmt(v, s.dec), mark: arrowFor(s, v, lv).trim(), cls: lv };
                     };
                     const cells = {};
                     SENSORS.forEach((s) => { cells[s.key] = cell(s); });
@@ -795,6 +896,7 @@
 
             /* ---------- Trial actions ---------- */
             async submitTrialName() {
+                if (this.trialStarting) return;
                 const name = (this.trialNameInput || '').trim();
                 if (!name) {
                     this.trialNameError = 'Trial name cannot be empty.';
@@ -803,6 +905,7 @@
                 this.trialNameError = '';
                 this.trialStarting = true;
                 try {
+                    const adaTrialLama = !!this.activeTrial;
                     const json = await kirim(this.urls.trial_start, { name });
                     this.activeTrial = json.trial;
                     // Trial baru mulai dari nol: Dashboard & History kosong sampai alat
@@ -815,6 +918,7 @@
                     this.trialNameInput = '';
                     this.newTrialStarted = true; // flag: trial baru, data di dashboard adalah sisa trial lama
                     this.showToast({ kind: 'success', title: 'Trial "' + name + '" started', msg: 'Press Sync to fetch the first trial reading.' }, 6000);
+                    if (adaTrialLama) await this.muatRiwayat();
                 } catch (e) {
                     this.trialNameError = e.message;
                 } finally {
@@ -822,8 +926,16 @@
                 }
             },
 
+            async muatRiwayat() {
+                try {
+                    const json = await kirim(this.urls.trial_history, null, 'GET');
+                    this.completedTrials = json.trials;
+                } catch (e) { /* daftar lama dipakai; tombol Refresh di Evaluation memuat ulang */ }
+            },
+
             async endTrial() {
-                if (!this.activeTrial) return;
+                if (!this.activeTrial || this.mengakhiriTrial) return;
+                this.mengakhiriTrial = true;
                 this.closeToast();
                 try {
                     const json = await kirim(this.urls.trial_end);
@@ -850,9 +962,11 @@
                     // bukan "IoT sensor detected water" (tidak ada deteksi apa pun di sini).
                     this.trialPromptManual = true;
                     this.trialNameError = '';
-                    this.showInputDetected = true;
+                    this.showInputDetected = this.view !== 'sinkron'; // halaman Sync punya isian nama sendiri
                 } catch (e) {
                     this.showToast({ kind: 'error', retry: 'sync', title: 'Could not end the trial', msg: e.message });
+                } finally {
+                    this.mengakhiriTrial = false;
                 }
             },
 
@@ -931,6 +1045,7 @@
                 if (this.view === 'grafik') return 'Real-time Chart';
                 if (this.view === 'riwayat') return 'Trial History';
                 if (this.view === 'evaluasi') return 'Evaluation';
+                if (this.view === 'sinkron') return 'Sync';
                 return 'Water Quality Monitoring Dashboard';
             },
             get viewSub() {
@@ -940,6 +1055,7 @@
                 }
                 if (this.view === 'riwayat') return 'Every trial with its automatic evaluation notes' + (this.activeTrial ? ' — ' + this.activeTrial.name : '') + '.';
                 if (this.view === 'evaluasi') return 'History of all completed drinking water trials.';
+                if (this.view === 'sinkron') return 'Name your samples and the data received from the device.';
                 if (!this.activeTrial) return 'No active trial · start a trial to begin monitoring';
                 if (!this.cur) return 'Sample ' + this.activeTrial.name + ' · waiting for the first reading';
                 return 'Sample ' + this.activeTrial.name + ' · ' + this.total + (this.total === 1 ? ' trial' : ' trials') + ' · latest data from Trial ' + this.curNoPad;
@@ -1005,6 +1121,53 @@
                 this.device = p;
                 if (!this.powerBusy) this.power = p.menyala ? 'on' : 'off';
             },
+            async cekPerangkat() {
+                if (document.hidden || this.powerBusy) return;
+                try {
+                    const json = await kirim(this.urls.status, null, 'GET');
+                    this.terapkanPerangkat(json.perangkat);
+                    if (this.view === 'sinkron') await this.muatDataLepas();
+                } catch (e) { /* baris "Server" sudah menunjukkan Terputus */ }
+            },
+
+            /* ---------- Data tanpa nama (halaman Sync) ---------- */
+            get lepasDipilih() { return this.dataLepas.filter((r) => !this.lepasDilewati.includes(r.id)).map((r) => r.id); },
+            togglePilih(id) {
+                this.lepasDilewati = this.lepasDilewati.includes(id)
+                    ? this.lepasDilewati.filter((x) => x !== id)
+                    : this.lepasDilewati.concat(id);
+            },
+            pilihSemua(ya) { this.lepasDilewati = ya ? [] : this.dataLepas.map((r) => r.id); },
+            async muatDataLepas() {
+                try {
+                    const json = await kirim(this.urls.tanpa_nama, null, 'GET');
+                    this.dataLepas = json.percobaan;
+                    if (this.gagalMuatLepas) { this.gagalMuatLepas = false; this.namaDataError = ''; }
+                } catch (e) {
+                    this.gagalMuatLepas = true;
+                    this.namaDataError = e.message;
+                }
+            },
+            async simpanData() {
+                const name = this.namaData.trim();
+                if (!name) { this.namaDataError = 'Write a name for this data.'; return; }
+                if (this.menyimpanData || this.lepasDipilih.length === 0) return;
+                this.namaDataError = '';
+                this.menyimpanData = true;
+                try {
+                    const json = await kirim(this.urls.trial_define, { name, ids: this.lepasDipilih });
+                    this.completedTrials = json.completed_trials;
+                    this.dataLepas = json.percobaan;
+                    this.lepasDilewati = [];
+                    this.namaData = '';
+                    this.showToast({ kind: 'success', title: 'Saved as "' + name + '"', msg: 'Open Evaluation to see its averages.' }, 5000);
+                } catch (e) {
+                    this.namaDataError = e.message;
+                } finally {
+                    this.menyimpanData = false;
+                }
+            },
+
             async doSync() {
                 if (this.sync === 'loading' || this.power !== 'on') return;
                 this.sync = 'loading';
@@ -1023,7 +1186,9 @@
                         : json.percobaan;
                     this.chartRev++;
                     this.terapkanPerangkat(json.perangkat);
-                    if (json.active_trial) this.activeTrial = json.active_trial;
+                    const idLama = this.activeTrial ? this.activeTrial.id : null;
+                    this.activeTrial = json.active_trial || null;
+                    if (idLama !== (this.activeTrial ? this.activeTrial.id : null)) await this.muatRiwayat();
                     this.newTrialStarted = false; // flag trial baru dibersihkan setelah sync
                     if (this.trials.length > sebelum) this.notifRead = false;
                     const baru = this.trials.length - sebelum;

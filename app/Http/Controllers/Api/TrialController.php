@@ -62,6 +62,33 @@ class TrialController extends Controller
         ]);
     }
 
+    /**
+     * Memberi nama pada pembacaan yang belum bernama: pembacaan terpilih menjadi satu
+     * trial selesai (muncul di Evaluation). Pembacaan yang sudah bernama tidak disentuh.
+     */
+    public function definisikan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $perangkat = Perangkat::utama();
+
+        $trial = $perangkat->beriNama($data['name'], $data['ids']);
+
+        if (! $trial) {
+            return response()->json(['message' => 'These readings already have a name.'], 409);
+        }
+
+        return response()->json([
+            'trial' => $trial->ringkasan(),
+            'completed_trials' => $perangkat->ringkasanTrialSelesai(),
+            'percobaan' => $perangkat->pembacaanTanpaNama(),
+        ], 201);
+    }
+
     /** Daftar semua trial yang sudah selesai (untuk halaman evaluasi). */
     public function history(): JsonResponse
     {

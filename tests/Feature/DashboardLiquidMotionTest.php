@@ -104,8 +104,8 @@ class DashboardLiquidMotionTest extends TestCase
         $response->assertOk();
         $response->assertSee('id="cari-percobaan"', false);
         $response->assertSee('Search trials, dates, or evaluations');
-        $response->assertSee('Active Sensors');
-        $response->assertSee('Last Sync');
+        $response->assertSee('Status perangkat');
+        $response->assertSee('Data terakhir:');
         $response->assertSee('Single sensor');
         $response->assertSee('All (2×2)');
         $response->assertSee('Eligibility / Pass rate');

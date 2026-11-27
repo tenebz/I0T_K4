@@ -53,6 +53,12 @@ class PerangkatController extends Controller
         return response()->json(['perangkat' => $perangkat->untukDashboard()]);
     }
 
+    /** Dibaca dashboard secara berkala; tidak mengubah apa pun. */
+    public function status(): JsonResponse
+    {
+        return response()->json(['perangkat' => Perangkat::utama()->untukDashboard()]);
+    }
+
     /** Dipanggil alat IoT secara berkala. Balasannya memberi tahu alat harus menyala atau mati. */
     public function ping(): JsonResponse
     {

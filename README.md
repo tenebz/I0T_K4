@@ -10,7 +10,9 @@ Fitur:
 
 - Dashboard: status terkini, kartu sensor dengan tren, grafik riwayat (satu sensor atau 2×2)
 - Evaluasi: tabel semua percobaan, saringan Baik/Buruk, pencarian, detail per percobaan
-- Saklar nyala/mati alat dan tombol sinkronisasi
+- Status perangkat: online/offline mengikuti data yang dikirim ESP32 (diperbarui otomatis tiap 5 detik)
+- Sync: mulai sampel baru, sinkronisasi, dan beri nama data yang masuk saat tidak ada sampel aktif
+- Tema terang/gelap, sidebar yang bisa diciutkan, dan menu bawah yang bisa digeser di HP
 - Notifikasi percobaan yang buruk atau mendekati batas
 
 ## Menjalankan
@@ -40,6 +42,9 @@ lain yang sudah tersimpan tidak dihapus.
 | --- | --- | --- | --- |
 | POST | `/api/percobaan` | `{"ph":7.2,"tds":320,"kekeruhan":3.1,"suhu":27.5}` | Menyimpan satu pembacaan sensor |
 | POST | `/api/perangkat/ping` | – | Menandai alat online; balasan `{"menyala":true}` memberi tahu alat harus menyala atau mati |
+| GET | `/api/perangkat/status` | – | Status perangkat untuk dashboard |
+| GET | `/api/percobaan/tanpa-nama` | – | Pembacaan yang belum bernama |
+| POST | `/api/trial/define` | `{"name":"Air Mineral","ids":[1,2]}` | Menamai pembacaan menjadi satu trial selesai |
 
 Contoh:
 
@@ -52,13 +57,14 @@ curl -X POST http://localhost:8000/api/percobaan \
 Pengaturan di `.env`:
 
 - `IOT_API_KEY=...` — bila diisi, alat wajib mengirim header `X-Api-Key` dengan nilai yang sama.
-- `IOT_BATAS_OFFLINE_MENIT=2` — alat dianggap offline bila tidak mengirim ping/data selama 2 menit. Default `0` (deteksi offline mati).
+- `IOT_BATAS_OFFLINE_MENIT=1` — alat dianggap offline bila tidak mengirim ping/data selama 1 menit (nilai di `.env.example`). `0` berarti deteksi offline mati.
 
 Ambang batas sensor ada di [`config/kualitas_air.php`](config/kualitas_air.php).
 
 ## Struktur utama
 
-- `resources/views/dashboard.blade.php` — tampilan halaman
+- `resources/views/dashboard.blade.php` — kerangka halaman
+- `resources/views/dashboard/` — bagian halaman: topbar, sidebar, dock, dialog, dan satu berkas per tampilan di `views/`
 - `public/js/dashboard.js` — logika interaktif (Alpine.js)
 - `public/css/dashboard.css` — gaya tampilan
 - `app/Http/Controllers/` — controller halaman dan API

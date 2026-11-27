@@ -14,6 +14,9 @@ class DashboardController extends Controller
             'url' => [
                 'sinkron' => route('api.sinkron'),
                 'daya' => route('api.daya'),
+                'status' => route('api.status'),
+                'tanpa_nama' => route('api.percobaan.tanpa-nama'),
+                'trial_define' => route('api.trial.define'),
                 'trial_start' => route('api.trial.start'),
                 'trial_end' => route('api.trial.end'),
                 'trial_history' => route('api.trial.history'),

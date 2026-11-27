@@ -11,6 +11,12 @@ use Illuminate\Support\Carbon;
 
 class PercobaanController extends Controller
 {
+    /** Pembacaan yang masuk saat tidak ada trial aktif, terbaru dulu. */
+    public function tanpaNama(): JsonResponse
+    {
+        return response()->json(['percobaan' => Perangkat::utama()->pembacaanTanpaNama()]);
+    }
+
     /** Alat IoT mengirim satu hasil pembacaan 4 sensor. */
     public function store(Request $request): JsonResponse
     {

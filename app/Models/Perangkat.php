@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class Perangkat extends Model
 {
@@ -145,6 +146,59 @@ class Perangkat extends Model
                 ->values(),
             'active_trial' => $activeTrial->ringkasan(),
         ];
+    }
+
+    /**
+     * Pembacaan yang masuk saat tidak ada trial aktif (belum bernama), terbaru dulu.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function pembacaanTanpaNama(): Collection
+    {
+        return $this->percobaan()
+            ->whereNull('trial_id')
+            ->reorder('diukur_pada', 'desc')
+            ->orderByDesc('id')
+            ->limit(500)
+            ->get()
+            ->map(fn (Percobaan $p) => ['id' => $p->id] + $p->untukDashboard())
+            ->values();
+    }
+
+    /**
+     * Memberi nama pada pembacaan yang belum bernama: pembacaan terpilih menjadi satu
+     * trial selesai. Pembacaan yang sudah bernama tidak disentuh; null bila tak ada sisa.
+     *
+     * @param  array<int, int>  $ids
+     */
+    public function beriNama(string $nama, array $ids): ?Trial
+    {
+        return DB::transaction(function () use ($nama, $ids): ?Trial {
+            $percobaan = $this->percobaan()
+                ->whereNull('trial_id')
+                ->whereKey($ids)
+                ->reorder('diukur_pada')
+                ->orderBy('id')
+                ->get();
+
+            if ($percobaan->isEmpty()) {
+                return null;
+            }
+
+            $trial = Trial::create([
+                'perangkat_id' => $this->id,
+                'name' => $nama,
+                'is_active' => false,
+                'started_at' => $percobaan->first()->diukur_pada,
+                'ended_at' => $percobaan->last()->diukur_pada,
+            ]);
+
+            foreach ($percobaan->values() as $i => $p) {
+                $p->update(['trial_id' => $trial->id, 'nomor' => $i + 1]);
+            }
+
+            return $trial;
+        });
     }
 
     /**
