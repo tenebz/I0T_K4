@@ -51,7 +51,7 @@
 
 // ====== ISI 3 BARIS INI ======
 #define WIFI_SSID  "15T"       // harus WiFi 2.4 GHz
-#define WIFI_PASS  "apaajaboleee"
+#define WIFI_PASS  "ISI_PASSWORD_WIFI"
 #define MQTT_PASS  "imitechjaya"   // password user aquasense-node-001
 // =============================
 
