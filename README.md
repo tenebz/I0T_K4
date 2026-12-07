@@ -118,7 +118,7 @@ curl -X POST http://localhost:8000/api/percobaan \
 | --- | --- | --- |
 | pH | 6,5 – 8,5 | di bawah 6,8 atau di atas 8,2 |
 | TDS | di bawah 300 ppm | mulai 270 ppm |
-| Kekeruhan | di bawah 5 NTU | mulai 4 NTU |
+| Kekeruhan | di bawah 3 NTU | mulai 2,5 NTU |
 | Suhu air (tanpa DHT11) | 25 – 30 °C | di bawah 25,5 atau di atas 29,5 |
 | Suhu air (dengan DHT11) | selisih maksimal 3 °C dari suhu ruang | |
 

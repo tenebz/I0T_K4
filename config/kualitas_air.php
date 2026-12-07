@@ -41,9 +41,9 @@ return [
         ],
         'kekeruhan' => [
             'nama' => 'Turbidity', 'satuan' => 'NTU', 'desimal' => 1,
-            'min' => null, 'max' => 5, 'ketat' => true,
-            'waspada_bawah' => null, 'waspada_atas' => 4,
-            'rentang' => '< 5 NTU',
+            'min' => null, 'max' => 3, 'ketat' => true,
+            'waspada_bawah' => null, 'waspada_atas' => 2.5,
+            'rentang' => '< 3 NTU',
         ],
         'suhu' => [
             'nama' => 'Temperature', 'satuan' => '°C', 'desimal' => 1,
