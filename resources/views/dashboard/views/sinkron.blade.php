@@ -4,8 +4,9 @@
                     <section id="sinkron-page" class="card eval" aria-label="Sample">
                         <div class="section-head">
                             <div>
-                                <h2 class="section-title sm">Sample</h2>
-                                <p class="section-sub" x-text="activeTrial ? 'Recording “' + activeTrial.name + '”. New readings are saved under this name.' : 'No sample is being recorded. Write a name, then start.'"></p>
+                                <h2 class="section-title sm"><span :class="{ 'only-desktop': !activeTrial }">Sample</span><span class="only-phone" x-show="!activeTrial">No active trial</span></h2>
+                                <p class="section-sub" :class="{ 'only-desktop': !activeTrial }" x-text="activeTrial ? 'Recording “' + activeTrial.name + '”. New readings are saved under this name.' : 'No sample is being recorded. Write a name, then start.'"></p>
+                                <p class="section-sub only-phone" x-show="!activeTrial">Start a trial to begin recording. Every reading the device sends — pH, TDS, turbidity, and temperature — is evaluated automatically.</p>
                             </div>
                             <template x-if="activeTrial">
                                 <div class="cta-actions">
@@ -55,8 +56,8 @@
                                             <td><input type="checkbox" :aria-label="'Select reading ' + r.tanggal + ' ' + r.jam" :checked="!lepasDilewati.includes(r.id)" @click.stop="togglePilih(r.id)"></td>
                                             <td class="cell-date"><span style="color: inherit" x-text="r.tanggal"></span> <span x-text="'· ' + r.jam + ' WIB'"></span></td>
                                             <td class="num" x-text="r.ph"></td>
-                                            <td class="num" x-text="r.tds"></td>
-                                            <td class="num" x-text="r.kekeruhan"></td>
+                                            <td class="num" x-text="r.tds ?? '—'"></td>
+                                            <td class="num" x-text="r.kekeruhan ?? '—'"></td>
                                             <td class="num" x-text="r.suhu"></td>
                                         </tr>
                                     </template>

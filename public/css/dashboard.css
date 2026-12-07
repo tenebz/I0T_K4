@@ -100,35 +100,35 @@
 /* ===== Dark mode (menu Settings → Theme). Palet gelap AquaSense; token turunan di :root
    ikut berubah otomatis karena semuanya dihitung dari palet. ===== */
 html.theme-dark {
-    --canvas:         #48494B;
-    --surface:        #535457;
-    --surface-nav:    #414244;
-    --primary:        #7DD3FC;
-    --primary-strong: #BAE6FD;
-    --primary-soft:   color-mix(in srgb, #7DD3FC 18%, transparent);
-    --heading:        #F7F8F9;
-    --body-muted:     #D6D8DC;
-    --border:         #66686C;
+    --canvas:         #1F2022;
+    --surface:        #2B2C2F;
+    --surface-nav:    #252628;
+    --primary:        #4CC2F7;
+    --primary-strong: #8AD7FB;
+    --primary-soft:   color-mix(in srgb, #4CC2F7 14%, transparent);
+    --heading:        #F4F5F6;
+    --body-muted:     #AEB1B7;
+    --border:         #3D3F43;
 
-    --status-ok-bg:      color-mix(in srgb, #2DD4BF 14%, transparent);  --status-ok:      #6EEBD8;
+    --status-ok-bg:      color-mix(in srgb, #2DD4BF 14%, transparent);  --status-ok:      #3FD6BC;
     --status-warn-bg:    color-mix(in srgb, #FDE047 14%, transparent);  --status-warn:    #FDE047;
-    --status-danger-bg:  color-mix(in srgb, #FCA5A5 16%, transparent);  --status-danger:  #FFBABA;
-    --status-offline-bg: color-mix(in srgb, #94A3B8 14%, transparent);  --status-offline: #C9D0D9;
+    --status-danger-bg:  color-mix(in srgb, #FF8F8F 14%, transparent);  --status-danger:  #FF8F8F;
+    --status-offline-bg: color-mix(in srgb, #94A3B8 14%, transparent);  --status-offline: #9CA3AD;
 
     --sensor-ph:        #A5B4FC;
     --sensor-tds:       #FCD34D;
     --sensor-kekeruhan: #5EEAD4;
     --sensor-suhu:      #FDBA74;
 
-    --dash-base-2: #48494B;
-    --dash-glow-1: color-mix(in srgb, #FFFFFF 4%, transparent);
-    --dash-glow-2: color-mix(in srgb, #FFFFFF 3%, transparent);
-    --dash-glow-3: color-mix(in srgb, #FFFFFF 3%, transparent);
-    --dash-ripple: color-mix(in srgb, #FFFFFF 6%, transparent);
+    --dash-base-2: #1F2022;
+    --dash-glow-1: transparent;
+    --dash-glow-2: transparent;
+    --dash-glow-3: transparent;
+    --dash-ripple: transparent;
 
-    --action-inverse: #7DD3FC;
-    --action-inverse-fg: #0B1A26;
-    --on-status: #242527;
+    --action-inverse: #4CC2F7;
+    --action-inverse-fg: #06141D;
+    --on-status: #161718;
     --row-hover: color-mix(in srgb, var(--heading) 6%, transparent);
     --overlay: rgba(12, 14, 18, 0.55);
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 36px -20px rgba(0, 0, 0, 0.6);
@@ -141,6 +141,13 @@ html.theme-dark {
     --scrim-soft: color-mix(in srgb, var(--hero-base) 12%, transparent);
     --intro-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 10px 34px rgba(0, 0, 0, 0.3);
 }
+
+/* Gelap: kartu nyaris solid (tidak kusam), bayangan tipis, banner netral dengan ikon berwarna. */
+html.theme-dark {
+    --panel: color-mix(in srgb, var(--surface) min(100%, calc(var(--card-opacity) + 38%)), transparent);
+    --shadow-card: none;
+}
+html.theme-dark .banner-warn { background: var(--panel); border-color: var(--line); }
 
 /* Layar pembuka. Light: teks slate & tombol biru di atas air terang (token :root).
    Dark: teks terang & tombol putih di atas air gelap, seperti desain awal Liquid Motion. */
@@ -554,7 +561,10 @@ button.chip { font-family: inherit; cursor: pointer; }
 .sidebar-toggle:hover { color: var(--text); }
 .sidebar-toggle .chev { transform-origin: 14.5px 12px; transition: transform .25s var(--ease-entrance); }
 @media (min-width: 1024px) {
-    .topbar-lead { width: 208px; }
+    .topbar-lead { width: 208px; transition: width .25s var(--ease-entrance); }
+    .topbar-lead.mini { width: 88px; gap: 2px; }
+    .topbar-lead.mini .topbar-brand { gap: 0; padding: 0 9px; }
+    .topbar-lead.mini .topbar-brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .sidebar-toggle.is-mini .chev { transform: scaleX(-1); }
     .sidebar { transition: flex-basis .25s var(--ease-entrance), width .25s var(--ease-entrance); }
     .sidebar.mini { flex-basis: 76px; width: 76px; padding-inline: 12px; overflow-x: hidden; }
@@ -1298,6 +1308,7 @@ a.btn, a.btn:hover { text-decoration: none; }
 .detail-status.ok { background: var(--ok-bg); color: var(--ok-text); }
 .detail-status.warn { background: var(--warn-bg); color: var(--warn-text); }
 .detail-status.bad { background: var(--bad-bg); color: var(--bad-text); }
+.detail-status.na { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-soft); }
 .detail-val { font-size: 26px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .detail-range { font-size: 13px; color: var(--muted); }
 .detail-eval { margin: 0 26px; padding: 14px 16px; background: color-mix(in srgb, var(--heading) 4%, transparent); border: 1px solid var(--line-soft); border-radius: 14px; }
@@ -1449,6 +1460,44 @@ a.btn, a.btn:hover { text-decoration: none; }
 }
 @media (prefers-reduced-motion: reduce) { .dock .lensa { transition: none; } }
 
+/* Laptop: Dashboard muat satu layar (tanpa perlu digulir); makin pendek layarnya makin rapat */
+@media (min-width: 1024px) {
+    .content { padding-block: 20px; }
+    .view { gap: 16px; }
+}
+@media (min-width: 1024px) and (max-height: 760px) {
+    .content { padding-block: 14px; gap: 14px; }
+    .view { gap: 12px; }
+    .page-title { font-size: 26px; }
+    .status { padding: 14px 22px; }
+    .status-main { gap: 4px; }
+    .status-label { font-size: 32px; }
+    .empty-state { padding: 16px 22px; }
+    .empty-state-icon { width: 56px; height: 56px; border-radius: 16px; }
+    .kpi { padding: 14px 20px; gap: 5px; }
+    .kpi-num { font-size: 30px; }
+    .kpi-foot { padding-top: 4px; min-height: 32px; }
+    .cta { padding: 10px 20px; }
+}
+
+@media (min-width: 1024px) { .only-phone { display: none !important; } }
+@media (max-width: 1023.98px) { .only-desktop { display: none !important; } }
+
+/* Laptop: grafik di Dashboard mengambil seluruh sisa tinggi layar */
+@media (min-width: 1024px) {
+    .content { align-self: stretch; }
+    .view-dash { flex: 1 0 auto; }
+    .view-dash > .dash-chart { flex: 1 1 0; min-height: 140px; display: flex; flex-direction: column; padding: 14px 22px 10px; }
+    .dash-chart .section-title { font-size: 16px; }
+    .dash-chart .charts { flex: 1 1 0; min-height: 0; display: flex; }
+    .dash-chart .chart { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding-top: 8px; }
+    .dash-chart .chart-head { display: none; }
+    .dash-chart .chart-head + .chart-row { flex: 1 1 0; min-height: 56px; margin-top: 18px; }
+    /* tinggi plot mengikuti ruang yang ada, bukan angka tetap dari buildChart() */
+    .dash-chart .plot, .dash-chart .y-axis { height: auto !important; }
+    .dash-chart .chart-empty-plot { flex: 1 1 0; height: auto; min-height: 80px; margin-top: 0; }
+}
+
 /* Mode hemat (html.low-power: laptop/HP lemah, dipasang dashboard.js / fluid.js) dan
    preferensi "reduce transparency": tanpa backdrop-filter (blur dihitung ulang setiap
    scroll/frame dan berat di GPU lemah). Kartu & sidebar dibuat sedikit lebih pekat sebagai
@@ -1483,3 +1532,165 @@ html.low-power .intro-links { background: color-mix(in srgb, var(--canvas) 55%, 
     .pt, .pt-label, .x-label, .band { transition: none; }
     .btn-primary::after, .btn-outline::after, .btn-soft::after, .btn-warn::after, .btn-retry::after, .btn-close::after, .pill::after { animation: none; transition-duration: .15s; }
 }
+
+/* Kartu DHT11 (suhu ruang, kelembapan, selisih air-ruang): tiga kolom, bukan empat. */
+.kpis.kpis-ambien { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+    .kpis.kpis-ambien { grid-template-columns: minmax(0, 1fr); }
+    .kpis.kpis-ambien .kpi:nth-of-type(n+2) { border-left: 0; border-top: 1px solid var(--line); }
+}
+
+/* Laptop: baris DHT11 dibuat ringkas, dan grafik tidak boleh lebih pendek dari isinya
+   (kalau layar kurang tinggi, halaman yang bergulir, bukan grafik yang tertimpa kartu di bawahnya). */
+@media (min-width: 1024px) {
+    .kpis.kpis-ambien .kpi { padding: 10px 24px; gap: 2px; }
+    .kpis.kpis-ambien .kpi-value { min-height: 0; }
+    .kpis.kpis-ambien .kpi-num { font-size: 24px; }
+    .kpis.kpis-ambien .kpi-name { font-size: 14px; }
+    .kpis.kpis-ambien .kpi-range { font-size: 12px; }
+    .view-dash > .dash-chart { min-height: 190px; }
+}
+
+/* ---------- Tampilan tenang (HP & desktop sama) ----------
+   Dikurangi, bukan dirapatkan: latar polos tanpa garis riak/cahaya, kartu datar tanpa blur,
+   kartu sensor hanya nama + nilai + rentang normal (tren ada di tab Chart/History),
+   DHT11 satu baris ringkas. Ukuran huruf, jarak, dan kartu status memakai ukuran HP di semua layar. */
+.scrim-dash { background: var(--canvas); }
+.scrim-dash::before, .scrim-dash::after { display: none; }
+.card { backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 1px 2px rgb(15 23 42 / .05); border-radius: 18px; }
+.view { gap: 12px; }
+
+.page-title { font-size: 21px; line-height: 1.25; }
+.page-sub { font-size: 13px; }
+
+.status { padding: 16px; gap: 14px; }
+.status-label { font-size: 32px; }
+.status-summary { font-size: 16px; }
+.status-meta { font-size: 13px; }
+.status-action { width: 100%; justify-content: center; }
+
+.kpi { padding: 14px 16px; gap: 2px; }
+.kpi-name { font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+.kpi-value { min-height: 0; gap: 4px; }
+.kpi-num { font-size: 28px; }
+.kpi-unit { font-size: 13px; }
+.kpi-range { font-size: 12px; line-height: 1.35; }
+.kpi-foot { display: none; }
+
+.kpis.kpis-ambien { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpis.kpis-ambien .kpi { padding: 12px 10px; }
+.kpis.kpis-ambien .kpi:nth-of-type(n+2) { border-top: 0; border-left: 1px solid var(--line); }
+.kpis.kpis-ambien .kpi-name { font-size: 12px; min-height: calc(2 * 1.3em); }
+.kpis.kpis-ambien .kpi-num { font-size: 22px; }
+.kpis.kpis-ambien .kpi-unit { font-size: 12px; }
+.kpis.kpis-ambien .kpi-range { display: none; }
+
+.chart-card, .eval, .empty-state { padding: 20px 16px; }
+.cta { padding: 14px 16px; }
+
+/* menu bawah hanya ada di HP/tablet: beri ruang di bawah halaman */
+@media (max-width: 1023.98px) {
+    .content { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Filter All / Good / Poor di History: lensa kaca cair yang bisa digeser (sama dengan pemilih tema).
+   Tiga pilihan selalu sama lebar supaya lensa pas di bawah masing-masing. */
+.segmented.geser.geser-filter { width: 100%; max-width: 440px; }
+.geser-filter .seg { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 8px; gap: 6px; }
+@media (max-width: 559.98px) {
+    .segmented.geser.geser-filter { max-width: none; }
+    .geser-filter .seg.lg { font-size: 14px; min-height: 40px; }
+}
+
+/* Lensa filter = lensa menu bawah: biru solid, tanpa blur (blur yang membuat geseran patah),
+   gerak pegas yang sama, lensa hanya bergerak lewat translate (dipercepat GPU). */
+.geser-filter .lensa {
+    background: linear-gradient(160deg, rgb(3 105 161 / .95), rgb(2 132 199 / .82));
+    border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; will-change: translate;
+    box-shadow: 0 4px 12px rgb(2 80 130 / .35), inset 0 1px 0 rgb(255 255 255 / .45);
+    transition: translate .34s cubic-bezier(.22, 1.2, .36, 1), scale .2s ease-out;
+}
+.geser-filter .lensa::before { display: none; }
+.geser-filter.is-dragging .lensa { scale: 1.06 1.12; transition: scale .2s ease-out; }
+.geser-filter .seg, .geser-filter .seg[aria-pressed="true"] { color: var(--text-2); font-weight: 600; transition: color .2s ease-out; }
+.geser-filter .seg.near, .geser-filter .seg[aria-pressed="true"].near { color: #FFFFFF; }
+.geser-filter .seg-count, .geser-filter .seg[aria-pressed="true"] .seg-count { transition: background-color .2s ease-out, color .2s ease-out; }
+.geser-filter .seg.near .seg-count { background: rgb(255 255 255 / .24); color: #FFFFFF; }
+html.theme-dark .geser-filter .lensa { background: linear-gradient(160deg, rgb(186 230 253 / .96), rgb(125 211 252 / .84)); box-shadow: 0 4px 14px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .7); }
+html.theme-dark .geser-filter .seg.near, html.theme-dark .geser-filter .seg[aria-pressed="true"].near { color: #0B1A26; }
+html.theme-dark .geser-filter .seg.near .seg-count { background: rgb(11 26 38 / .14); color: #0B1A26; }
+@media (prefers-reduced-motion: reduce) { .geser-filter .lensa { transition: none; } }
+
+/* Tombol Sync dikecilkan (HP & desktop): pil ramping, ikon dan panah ikut mengecil. */
+.btn-primary.btn-sync { min-height: 34px; padding: 0 14px; gap: 6px; font-size: 13px; font-weight: 600; }
+.btn-sync .sync-icon { width: 15px; height: 15px; }
+.btn-sync .chev { width: 12px; height: 12px; }
+.head-actions { gap: 8px 12px; }
+.head-actions .sync-info { font-size: 13px; }
+.sync-dropdown .popover { top: 42px !important; }
+
+/* ---------- Beranda sederhana: empat kartu sensor terpisah (2x2) dengan ikon, tanpa pencarian & judul panjang ---------- */
+.status-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#sensor.kpis { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+#sensor.kpis > .kpi, #sensor.kpis > .kpi:nth-of-type(n) {
+    padding: 16px; gap: 4px; border: 1px solid var(--line); border-radius: 18px;
+    background: var(--panel); box-shadow: 0 1px 2px rgb(15 23 42 / .05);
+}
+.kpi-icon {
+    width: 36px; height: 36px; margin-bottom: 8px; display: grid; place-items: center; border-radius: 12px;
+    background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary);
+}
+.kpi.is-bad .kpi-icon { background: var(--bad-bg); color: var(--bad-strong); }
+#sensor .kpi-name { font-size: 14px; font-weight: 500; color: var(--text-2); }
+#sensor .kpi-num { font-size: 30px; }
+#sensor .kpi:not(.is-bad) .kpi-range { display: none; }
+@media (min-width: 1100px) { #sensor.kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 339.98px) { #sensor.kpis { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1023.98px) {
+    .search.search-home { display: none; }
+    .page-title.title-home { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
+
+/* ---------- Halaman lain dibuat ringan ---------- */
+.status-action { width: auto; min-height: 34px; padding: 0 14px; font-size: 13px; }
+
+/* Tabel di HP (History & Evaluation): hanya kolom penting supaya muat satu layar tanpa digeser.
+   Tanggal pindah ke bawah nomor trial (History); status terbaca dari warna nilai. */
+.row-sub { display: none; }
+@media (max-width: 559.98px) {
+    .table.table-hp { min-width: 0; }
+    .table-hp .col-date, .table-hp .cell-date, .table-hp .col-status, .table-hp .col-count { display: none; }
+    .table-hp th, .table-hp td { padding-inline: 3px; font-size: 12.5px; }
+    .table-hp .cell-mark { margin-left: 1px; }
+    .table.marked.table-hp th.num { padding-right: 4px; }
+    .table-hp th { white-space: normal; line-height: 1.25; vertical-align: bottom; font-size: 12px; }
+    .table-hp td { padding-block: 12px; }
+    .table-hp .col-actions { padding-inline: 2px; }
+    .row-sub { display: block; max-width: 64px; margin-top: 2px; font-size: 11px; line-height: 1.3; font-weight: 400; color: var(--muted); white-space: normal; }
+    .table-hp .row-btn { white-space: nowrap; }
+}
+
+/* Laci HP = kartu mengambang di atas menu bawah (status perangkat + Settings), bukan panel setinggi layar. */
+@media (max-width: 1023.98px) {
+    .sidebar {
+        top: auto; right: auto; left: 12px; bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+        width: min(340px, calc(100vw - 24px)); height: auto; max-height: calc(100dvh - 150px);
+        padding: 14px; gap: 4px; border: 1px solid var(--line); border-radius: 24px;
+        background: var(--surface); box-shadow: var(--shadow-pop);
+        transform-origin: bottom left; animation: popIn .22s var(--ease-entrance) both;
+    }
+    .sidebar .sidebar-foot { margin-top: 0; padding: 0; }
+}
+
+/* Pilihan sensor di grafik: lensa cair (sama dengan filter), empat pilihan sama lebar, tanpa menu bawaan Android. */
+.segmented.geser.geser-sensor { max-width: 420px; }
+.geser-sensor .seg, .geser-sensor .seg.lg { min-height: 38px; padding: 0 4px; font-size: 13px; gap: 0; }
+.controls > .geser-sensor { flex: 1 1 280px; }
+
+/* Angka di atas titik grafik: tidak saling menindih, dan di bawah titik bila titiknya menempel di garis atas. */
+.pt-label.dense { display: none; }
+.pt-label.below { transform: translate(-50%, 14px); }
+.chart.is-armed .pt-label.below { transform: translate(-50%, calc(14px - (1 - var(--on)) * 10px)); }
+
+/* Sumbu bawah di grafik sempit (HP): label trial berselang agar tidak menumpuk. */
+@container chart (max-width: 440px) { .x-label.xminor { display: none; } }

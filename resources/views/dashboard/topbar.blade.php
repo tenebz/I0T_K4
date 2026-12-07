@@ -1,6 +1,6 @@
     {{-- ============ TOP BAR ============ --}}
     <header class="topbar">
-        <div class="topbar-lead">
+        <div class="topbar-lead" :class="{ mini: sidebarMini }">
             <a href="#" class="topbar-brand" @click.prevent="backToIntro()" aria-label="AquaSense — back to the opening screen">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="M2.5 9c2.5 0 2.5 4.2 5 4.2S10 9 12 9s2.5 4.2 5 4.2S19.5 9 21.5 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -13,7 +13,7 @@
             </button>
         </div>
 
-        <div class="search">
+        <div class="search" :class="{ 'search-home': view === 'dashboard' }">
             <label for="cari-percobaan" class="sr-only">Search trials</label>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="cari-percobaan" type="search" :value="query" @input="onQuery($event.target.value)" placeholder="Search trials, dates, or evaluations" autocomplete="off">

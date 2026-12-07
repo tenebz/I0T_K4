@@ -13,6 +13,7 @@
         ok: { label: 'Normal', cls: 'ok' },
         warn: { label: 'Near limit', cls: 'warn' },
         bad: { label: 'Out of range', cls: 'bad' },
+        na: { label: 'Not measured', cls: 'na' },
     };
     const GRAFIK_MAKS = 10; // jumlah percobaan terakhir yang digambar di grafik
     const JEDA_MIN = 600;   // spinner minimal terlihat sebentar walau server cepat
@@ -105,6 +106,7 @@
     };
 
     const JEDA_STATUS_MS = 5000;
+    const JEDA_DATA_MS = 3000; // pembacaan baru diambil otomatis
     const KUNCI_SIDEBAR = 'aquasense:sidebar-mini';
     const bacaSidebarMini = () => {
         try { return window.localStorage.getItem(KUNCI_SIDEBAR) === '1'; } catch (e) { return false; }
@@ -130,9 +132,11 @@
     })();
     if (perangkatLemah) document.documentElement.classList.add('low-power');
 
-    const fmt = (v, dec) => Number(v).toFixed(dec);
+    // null = sensornya tidak ada / tidak mengirim nilai. Jangan pernah dianggap 0.
+    const kosong = (v) => v === null || v === undefined;
+    const fmt = (v, dec) => (kosong(v) ? '—' : Number(v).toFixed(dec));
     const pad2 = (n) => (n < 10 ? '0' + n : String(n));
-    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const cap = (t) => /^ph\b/.test(t) ? 'pH' + t.slice(2) : t.charAt(0).toUpperCase() + t.slice(1);
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
     const joinId = (a) => {
@@ -206,30 +210,49 @@
                 key, nama: c.nama, satuan: c.satuan, dec: c.desimal,
                 min: c.min, max: c.max, strict: !!c.ketat,
                 warnLo: c.waspada_bawah, warnHi: c.waspada_atas, range: c.rentang,
+                diffUp: c.selisih_atas ?? null, diffDown: c.selisih_bawah ?? null,
                 lower: t.lower, dom: t.dom, ticks: t.ticks,
             };
         });
     }
 
-    const withUnit = (s, v) => fmt(v, s.dec) + (s.satuan ? ' ' + s.satuan : '');
+    const withUnit = (s, v) => fmt(v, s.dec) + (s.satuan && !kosong(v) ? ' ' + s.satuan : '');
 
-    function level(s, v) {
+    // Suhu air dinilai dari selisihnya dengan suhu ruang (DHT11), sama dengan LED di alat.
+    // Tanpa suhu ruang (data lama / DHT11 putus) tetap memakai batas tetap min-max.
+    const pakaiRuang = (s, row) => s.key === 'suhu' && s.diffUp !== null && s.diffDown !== null && !!row && !kosong(row.suhu_ruang);
+    const rangeFor = (s, row) => (pakaiRuang(s, row)
+        ? fmt(row.suhu_ruang - s.diffDown, 1) + '–' + fmt(row.suhu_ruang + s.diffUp, 1) + ' °C (room −' + fmt(s.diffDown, 0) + ' / +' + fmt(s.diffUp, 0) + ')'
+        : s.range);
+
+    function level(s, v, row) {
+        if (kosong(v)) return 'na';
+        if (pakaiRuang(s, row)) {
+            const d = v - row.suhu_ruang;
+            return d > s.diffUp || d < -s.diffDown ? 'bad' : 'ok';
+        }
         if (s.min !== null && v < s.min) return 'bad';
         if (s.max !== null && (s.strict ? v >= s.max : v > s.max)) return 'bad';
         if ((s.warnLo !== null && v < s.warnLo) || (s.warnHi !== null && v >= s.warnHi)) return 'warn';
         return 'ok';
     }
 
-    function badText(s, v) {
+    function badText(s, v, row) {
         const val = fmt(v, s.dec);
-        if (s.key === 'ph') return v < s.min ? 'Acidic pH (' + val + '), below the safe limit.' : 'Alkaline pH (' + val + '), above the safe limit.';
-        if (s.key === 'tds') return 'High TDS (' + val + ' ppm), exceeds the safe limit.';
-        if (s.key === 'kekeruhan') return 'High turbidity (' + val + ' NTU), filtration needed.';
-        if (s.key === 'suhu') return (v < s.min ? 'Low' : 'High') + ' temperature (' + val + ' °C), outside the normal range.';
-        return s.nama + ' (' + withUnit(s, v) + ') is outside the safe limit.';
+        if (pakaiRuang(s, row)) {
+            const d = fmt(Math.abs(v - row.suhu_ruang), 1);
+            const batas = v > row.suhu_ruang ? '+' + fmt(s.diffUp, 0) : '−' + fmt(s.diffDown, 0);
+            return 'Water ' + d + ' °C ' + (v > row.suhu_ruang ? 'warmer' : 'cooler') + ' than room (limit ' + batas + ' °C)';
+        }
+        if (s.key === 'ph') return 'pH too ' + (v < s.min ? 'low' : 'high') + ' (' + val + ')';
+        if (s.key === 'tds') return 'TDS too high (' + val + ' ppm)';
+        if (s.key === 'kekeruhan') return 'Turbidity too high (' + val + ' NTU)';
+        if (s.key === 'suhu') return 'Temperature too ' + (v < s.min ? 'low' : 'high') + ' (' + val + ' °C)';
+        return s.nama + ' out of range (' + withUnit(s, v) + ')';
     }
 
-    function arrowFor(s, v, lv) {
+    function arrowFor(s, v, lv, row) {
+        if (lv === 'bad' && pakaiRuang(s, row)) return v < row.suhu_ruang ? ' ↓' : ' ↑';
         if (lv === 'bad') return (s.min !== null && v < s.min) ? ' ↓' : ' ↑';
         if (lv === 'warn') return ' ~';
         return '';
@@ -240,27 +263,30 @@
         const nama = (a) => joinId(a.map((s) => s.lower));
         if (e.bad.length) return cap(nama(e.bad)) + ' outside safe limits';
         if (e.warn.length) return 'Near limit: ' + nama(e.warn);
-        return 'All parameters normal';
+        return e.na.length ? 'Measured parameters normal' : 'All parameters normal';
     }
 
     function evalTrial(SENSORS, t) {
         const bad = [];
         const warn = [];
+        const na = [];
         SENSORS.forEach((s) => {
-            const lv = level(s, t[s.key]);
-            if (lv === 'bad') bad.push(s); else if (lv === 'warn') warn.push(s);
+            const lv = level(s, t[s.key], t);
+            if (lv === 'bad') bad.push(s); else if (lv === 'warn') warn.push(s); else if (lv === 'na') na.push(s);
         });
         let text;
-        if (bad.length) text = bad.map((s) => badText(s, t[s.key])).join(' ');
-        else if (warn.length) text = 'Parameters normal; ' + joinId(warn.map((s) => s.lower + ' near its limit (' + withUnit(s, t[s.key]) + ')')) + ', keep monitoring.';
-        else text = 'All parameters normal, water is safe to drink.';
-        return { bad, warn, baik: bad.length === 0, text };
+        if (bad.length) text = bad.map((s) => badText(s, t[s.key], t)).join(' · ');
+        else if (warn.length) text = 'Near limit: ' + joinId(warn.map((s) => s.lower));
+        else if (na.length) text = 'Measured parameters normal';
+        else text = 'Safe to drink';
+        if (na.length) text += ' · ' + joinId(na.map((s) => s.lower)) + ' not measured';
+        return { bad, warn, na, baik: bad.length === 0, text };
     }
 
     // Cek apakah rata-rata sensor trial semuanya dalam batas
     function trialAvgBaik(SENSORS, rataRata) {
         if (!rataRata) return true;
-        return SENSORS.every((s) => level(s, rataRata[s.key]) !== 'bad');
+        return SENSORS.every((s) => level(s, rataRata[s.key], rataRata) !== 'bad');
     }
 
     // Baris "Server" di panel Status perangkat mengikuti hasil permintaan terakhir.
@@ -302,6 +328,7 @@
         let barisTimer = null;   // jadwal penambahan baris History berikutnya
         const rowsCache = { trials: null, rows: [] };
         let lastFocus = null;
+        let mengambilData = false; // satu permintaan otomatis pada satu waktu
         const uiTimers = [];
 
         const NAV = [
@@ -344,7 +371,7 @@
             namaDataError: '',
             menyimpanData: false,
             gagalMuatLepas: false,
-            geserAktif: null,    // lensa yang sedang diseret: 'tema' atau 'dock'
+            geserAktif: null,    // lensa yang sedang diseret: 'tema', 'dock' atau 'filter'
             geserPos: 0,
             geserAwal: null,
             mengakhiriTrial: false,
@@ -358,13 +385,18 @@
             leaving: false,
             switched: false,
             filter: 'semua',
+            filterIds: ['semua', 'baik', 'buruk'],   // urutan lensa filter (murah dihitung, tanpa menyentuh data)
+            filterLensa: null,   // posisi lensa saat menunggu filter diterapkan
+            filterTimer: null,
+            sensorLensa: null,   // posisi lensa pilihan sensor saat menunggu grafik diganti
+            sensorTimer: null,
             power: awal.perangkat.menyala ? 'on' : 'off',
             syncDropdownOpen: false,
             historyLoading: false,
             newTrialStarted: false,
 
             // Trial input modal
-            showInputDetected: !awal.active_trial,
+            showInputDetected: false, // popup tidak muncul sendiri saat masuk; dibuka lewat "Start a trial"
             trialNameInput: '',
             trialNameError: '',
             trialStarting: false,
@@ -395,6 +427,7 @@
 
                 // Online/offline mengikuti data dari ESP: status dibaca ulang tiap beberapa detik.
                 uiTimers.push(setInterval(() => this.cekPerangkat(), JEDA_STATUS_MS));
+                uiTimers.push(setInterval(() => this.ambilDataBaru(), JEDA_DATA_MS));
                 this.$watch('view', (v) => {
                     if (v !== 'sinkron') return;
                     this.showInputDetected = false;
@@ -441,13 +474,17 @@
             posisiLensa(jenis) {
                 if (this.geserAktif === jenis) return this.geserPos;
                 if (jenis === 'tema') return this.themeOptions.findIndex((t) => t.id === this.prefs.theme);
+                if (jenis === 'sensor') return this.sensorLensa !== null ? this.sensorLensa : Math.max(0, this.sensorList.findIndex((x) => x.key === this.sensorKey));
+                if (jenis === 'filter') return this.filterLensa !== null ? this.filterLensa : Math.max(0, this.filterIds.indexOf(this.filter));
                 return Math.max(0, NAV.findIndex((n) => n.id === this.nav));
             },
             get themePos() { return this.posisiLensa('tema'); },
             get dockPos() { return this.posisiLensa('dock'); },
+            get filterPos() { return this.posisiLensa('filter'); },
+            get sensorPos() { return this.posisiLensa('sensor'); },
             geserMulai(e, jenis) {
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
-                const n = jenis === 'tema' ? this.themeOptions.length : NAV.length;
+                const n = jenis === 'tema' ? this.themeOptions.length : (jenis === 'filter' ? this.filterIds.length : (jenis === 'sensor' ? this.sensorList.length : NAV.length));
                 const lebar = (e.currentTarget.getBoundingClientRect().width - 8) / n; // 8 = padding kiri+kanan
                 this.geserBaru = false;
                 this.geserAwal = { jenis, n, id: e.pointerId, x: e.clientX, pos: this.posisiLensa(jenis), lebar };
@@ -478,7 +515,25 @@
                 this.geserBaru = true;
                 setTimeout(() => { this.geserBaru = false; }, 50);
                 if (a.jenis === 'tema') this.setPref('theme', this.themeOptions[i].id);
+                else if (a.jenis === 'filter') this.pilihFilter(this.filterIds[i]);
+                else if (a.jenis === 'sensor') this.pilihSensor(this.sensorList[i].key);
                 else this.pickNav(this.navs[i]);
+            },
+            // Lensa meluncur dulu; daftar (ratusan baris) baru disaring setelah lensa hampir sampai,
+            // supaya render ulang tidak memotong gerakannya.
+            pilihFilter(id) {
+                clearTimeout(this.filterTimer);
+                const i = this.filterIds.indexOf(id);
+                if (i < 0 || id === this.filter) { this.filterLensa = null; return; }
+                this.filterLensa = i;
+                this.filterTimer = setTimeout(() => { this.filter = id; this.filterLensa = null; }, 260);
+            },
+            pilihSensor(key) {
+                clearTimeout(this.sensorTimer);
+                const i = this.sensorList.findIndex((x) => x.key === key);
+                if (i < 0 || key === this.sensorKey) { this.sensorLensa = null; return; }
+                this.sensorLensa = i;
+                this.sensorTimer = setTimeout(() => { this.sensorKey = key; this.hover = null; this.sensorLensa = null; }, 220);
             },
             geserKlik(e) {
                 if (this.geserBaru) { e.preventDefault(); e.stopPropagation(); }
@@ -647,10 +702,11 @@
             get statusSummary() {
                 if (!this.curEval) return '';
                 return this.curEval.baik
-                    ? 'All parameters within safe limits'
-                    : cap(joinId(this.curEval.bad.map((s) => s.lower))) + ' outside safe limits';
+                    ? (this.curEval.na.length ? 'Within limits' : 'Safe to drink')
+                    : cap(joinId(this.curEval.bad.map((s) => s.lower))) + ' out of range';
             },
-            get okCount() { return this.curEval ? SENSORS.length - this.curEval.bad.length : 0; },
+            get measuredCount() { return this.curEval ? SENSORS.length - this.curEval.na.length : 0; },
+            get okCount() { return this.curEval ? this.measuredCount - this.curEval.bad.length : 0; },
 
             /* ---------- Tampilan kosong ---------- */
             get sensorPlaceholders() {
@@ -687,18 +743,20 @@
                 const xPos = (i) => (n === 1 ? 50 : 3 + i * (94 / (n - 1)));
                 return SENSORS.map((s) => {
                     const v = cur[s.key];
-                    const bad = level(s, v) === 'bad';
+                    const bad = level(s, v, cur) === 'bad';
                     const sy = (val) => 4 + this.yPos(s, val) * 0.32;
-                    const delta = prev ? v - prev[s.key] : 0;
-                    const same = !prev || Math.abs(delta) < 1e-9;
+                    const banding = !!prev && !kosong(v) && !kosong(prev[s.key]);
+                    const delta = banding ? v - prev[s.key] : 0;
+                    const same = !banding || Math.abs(delta) < 1e-9;
                     return {
-                        key: s.key, nama: s.nama, satuan: s.satuan, rangeTxt: s.range,
+                        key: s.key, nama: s.nama, satuan: s.satuan, rangeTxt: rangeFor(s, cur),
                         valTxt: fmt(v, s.dec), isBad: bad,
                         up: !same && delta > 0,
-                        deltaTxt: same ? '0' : fmt(Math.abs(delta), s.dec),
-                        deltaWord: !prev ? 'first trial'
+                        isEmpty: kosong(v),
+                        deltaTxt: kosong(v) || (prev && !banding) ? '' : (same ? '0' : fmt(Math.abs(delta), s.dec)),
+                        deltaWord: kosong(v) ? 'not measured' : !prev ? 'first trial' : !banding ? 'no earlier value'
                             : (same ? 'same as T' + pad2(prev.no) : (delta > 0 ? 'up from T' : 'down from T') + pad2(prev.no)),
-                        spark: data.map((t, i) => xPos(i).toFixed(2) + ',' + sy(t[s.key]).toFixed(2)).join(' '),
+                        spark: data.map((t, i) => (kosong(t[s.key]) ? '' : xPos(i).toFixed(2) + ',' + sy(t[s.key]).toFixed(2))).filter(Boolean).join(' '),
                         dotLeft: xPos(n - 1).toFixed(2),
                         sparkX0: xPos(0).toFixed(2),
                         sparkN: n,
@@ -706,6 +764,33 @@
                         sparkAria: s.nama + ' trend per trial: ' + data.map((t) => fmt(t[s.key], s.dec)).join('; '),
                     };
                 });
+            },
+
+            /* ---------- Kartu DHT11 (udara sekitar alat; bukan parameter kualitas air) ---------- */
+            get ambien() {
+                const cur = this.cur;
+                if (!cur) return null;
+                const ruang = cur.suhu_ruang;
+                const lembap = cur.kelembapan;
+                const air = cur.suhu;
+                const ada = !kosong(ruang) && !kosong(air);
+                const selisih = ada ? air - ruang : 0;
+                const sama = ada && Math.abs(selisih) < 0.5;
+                const sSuhu = SENSORS.find((x) => x.key === 'suhu');
+                const pakai = !!sSuhu && pakaiRuang(sSuhu, cur);
+                const batas = pakai ? 'limit −' + fmt(sSuhu.diffDown, 0) + ' / +' + fmt(sSuhu.diffUp, 0) + ' °C' : '';
+                return {
+                    // Rentang suhu air yang dianggap normal dari suhu ruang saat ini (mis. 30.8–36.8 °C).
+                    rentangAir: pakai ? rangeFor(sSuhu, cur) : '',
+                    selisihBad: ada && !!sSuhu && level(sSuhu, air, cur) === 'bad',
+                    adaDht: !kosong(ruang) || !kosong(lembap),
+                    ruangTxt: fmt(ruang, 1),
+                    lembapTxt: fmt(lembap, 0),
+                    selisihTxt: !ada ? '—' : (sama ? '0.0' : (selisih > 0 ? '+' : '−') + Math.abs(selisih).toFixed(1)),
+                    selisihNote: (!ada ? 'needs water and room temperature'
+                        : sama ? 'water is about room temperature'
+                        : selisih > 0 ? 'water is warmer than the room' : 'water is cooler than the room') + (batas && ada ? ' · ' + batas : ''),
+                };
             },
 
             /* ---------- Grafik ---------- */
@@ -719,6 +804,11 @@
                 const list = this.single ? [sel] : SENSORS;
                 return list.map((s) => this.buildChart(s, this.single));
             },
+            // Grafik di Dashboard: satu sensor yang dipilih, apa pun mode halaman Real-time Chart.
+            get dashCharts() {
+                if (!this.hasData) return [];
+                return [this.buildChart(SENSORS.find((s) => s.key === this.sensorKey) || SENSORS[0], true)];
+            },
             buildChart(s, big) {
                 const data = this.chartData;
                 const n = data.length;
@@ -726,29 +816,39 @@
                 const hi = s.max !== null ? s.max : s.dom[1];
                 const lo = s.min !== null ? s.min : s.dom[0];
                 const bandTop = this.yPos(s, hi);
-                const pts = data.map((t, i) => xPos(i).toFixed(2) + ',' + this.yPos(s, t[s.key]).toFixed(2));
+                const pts = data.map((t, i) => (kosong(t[s.key]) ? '' : xPos(i).toFixed(2) + ',' + this.yPos(s, t[s.key]).toFixed(2))).filter(Boolean);
                 const x0 = n === 1 ? '50' : '7.00';
                 const x1 = n === 1 ? '50' : '93.00';
 
                 const points = data.map((t, i) => {
                     const v = t[s.key];
-                    const lv = level(s, v);
+                    const lv = level(s, v, t);
                     return {
                         id: s.key + ':' + i, i, left: xPos(i).toFixed(2), top: this.yPos(s, v).toFixed(2), lv,
                         // Di grafik sempit, label nilai berselang disembunyikan (dihitung dari titik terakhir);
                         // nilai di luar batas selalu tetap terlihat.
                         minor: n > 6 && lv !== 'bad' && (n - 1 - i) % 2 === 1,
-                        label: fmt(v, s.dec) + (lv === 'bad' ? arrowFor(s, v, lv) : ''),
+                        label: fmt(v, s.dec) + (lv === 'bad' ? arrowFor(s, v, lv, t) : ''),
                         aria: 'Trial ' + t.no + ', ' + s.nama + ' ' + withUnit(s, v) + ', ' + LV[lv].label,
                     };
-                });
+                }).filter((p) => p.lv !== 'na');
+                // Angka yang terlalu dekat dengan angka di sebelahnya disembunyikan (yang terakhir selalu tampil):
+                // 'dense' di semua lebar, 'minor' tambahan di grafik sempit (HP).
+                let lastNarrow = null, lastAll = null;
+                for (let k = points.length - 1; k >= 0; k--) {
+                    const x = parseFloat(points[k].left);
+                    points[k].dense = lastAll !== null && (lastAll - x) < 6;
+                    points[k].minor = points[k].dense || (lastNarrow !== null && (lastNarrow - x) < 24);
+                    if (!points[k].dense) lastAll = x;
+                    if (!points[k].minor) lastNarrow = x;
+                }
 
                 let tip = null;
                 if (this.hover && this.hover.indexOf(s.key + ':') === 0) {
                     const hiIdx = parseInt(this.hover.split(':')[1], 10);
                     const t = data[hiIdx];
-                    if (t) {
-                        const lv = level(s, t[s.key]);
+                    if (t && !kosong(t[s.key])) {
+                        const lv = level(s, t[s.key], t);
                         tip = {
                             left: xPos(hiIdx).toFixed(2), top: this.yPos(s, t[s.key]).toFixed(2),
                             shift: (n > 1 && hiIdx === n - 1) ? '-86%' : ((n > 1 && hiIdx === 0) ? '-14%' : '-50%'),
@@ -763,17 +863,28 @@
                     id: s.key + (big ? '-b' : '-s'),
                     key: s.key,
                     gradId: 'area-' + s.key + (big ? '-b' : '-s'),
-                    title: (big ? s.nama + ' per trial' : s.nama) + unit,
-                    rangeTxt: s.range,
+                    title: (big ? s.nama + ' per trial' : s.nama) + unit + (points.length ? '' : ' · not measured'),
+                    rangeTxt: rangeFor(s, data[n - 1]),
                     h: big ? 300 : 190,
                     ticks: s.ticks.map((v) => ({ v, top: this.yPos(s, v).toFixed(2), label: fmt(v, 0) })),
-                    band: { top: bandTop.toFixed(2), height: (this.yPos(s, lo) - bandTop).toFixed(2) },
+                    // Suhu air dengan suhu ruang: tidak ada batas tetap, jadi pita 25–30 disembunyikan.
+                    band: pakaiRuang(s, data[n - 1]) ? { top: '0', height: '0' } : { top: bandTop.toFixed(2), height: (this.yPos(s, lo) - bandTop).toFixed(2) },
                     line: pts.join(' '),
-                    area: pts.join(' ') + ' ' + x1 + ',100 ' + x0 + ',100',
+                    area: pts.length ? pts.join(' ') + ' ' + x1 + ',100 ' + x0 + ',100' : '',
                     points, tip,
                     // Posisi titik percobaan pertama & terakhir untuk animasi gambar.
                     x0: xPos(0).toFixed(2), x1: xPos(n - 1).toFixed(2),
-                    xlabels: data.map((t, i) => ({ no: t.no, left: xPos(i).toFixed(2), label: big ? 'Trial ' + t.no : 'T' + pad2(t.no), short: 'T' + pad2(t.no) })),
+                    xlabels: (() => {
+                        const L = data.map((t, i) => ({ no: t.no, left: xPos(i).toFixed(2), label: big ? 'Trial ' + t.no : 'T' + pad2(t.no), short: 'T' + pad2(t.no), minor: false }));
+                        // Di grafik sempit, label sumbu yang terlalu rapat berselang disembunyikan (yang terakhir selalu tampil).
+                        let last = null;
+                        for (let k = L.length - 1; k >= 0; k--) {
+                            const x = parseFloat(L[k].left);
+                            L[k].minor = last !== null && (last - x) < 14;
+                            if (!L[k].minor) last = x;
+                        }
+                        return L;
+                    })(),
                 };
             },
 
@@ -788,8 +899,8 @@
                     const e = nilai(t);
                     const cell = (s) => {
                         const v = t[s.key];
-                        const lv = level(s, v);
-                        return { val: fmt(v, s.dec), mark: arrowFor(s, v, lv).trim(), cls: lv };
+                        const lv = level(s, v, t);
+                        return { val: fmt(v, s.dec), mark: arrowFor(s, v, lv, t).trim(), cls: lv };
                     };
                     const cells = {};
                     SENSORS.forEach((s) => { cells[s.key] = cell(s); });
@@ -840,7 +951,7 @@
                 if (!trial.rata_rata) return '';
                 const s = SENSORS.find((x) => x.key === key);
                 if (!s) return '';
-                return level(s, trial.rata_rata[key]);
+                return level(s, trial.rata_rata[key], trial.rata_rata);
             },
             trialStatusBaik(trial) {
                 return trialAvgBaik(SENSORS, trial.rata_rata);
@@ -851,7 +962,9 @@
             },
             avgStatus(key, trial) {
                 if (!trial.rata_rata) return 'No data';
-                return this.trialAvgClass(key, trial) === 'bad' ? 'Out of range' : 'Normal';
+                const lv = this.trialAvgClass(key, trial);
+                if (lv === 'na') return LV.na.label;
+                return lv === 'bad' ? 'Out of range' : 'Normal';
             },
             trialStatus(trial) {
                 if (!trial.rata_rata) return 'none';
@@ -882,8 +995,8 @@
                     const e = nilai(t);
                     const cell = (s) => {
                         const v = t[s.key];
-                        const lv = level(s, v);
-                        return { val: fmt(v, s.dec), mark: arrowFor(s, v, lv).trim(), cls: lv };
+                        const lv = level(s, v, t);
+                        return { val: fmt(v, s.dec), mark: arrowFor(s, v, lv, t).trim(), cls: lv };
                     };
                     const cells = {};
                     SENSORS.forEach((s) => { cells[s.key] = cell(s); });
@@ -1048,14 +1161,8 @@
                 if (this.view === 'sinkron') return 'Sync';
                 return 'Water Quality Monitoring Dashboard';
             },
+            // Keterangan di bawah judul; hanya dipakai halaman Dashboard.
             get viewSub() {
-                if (this.view === 'grafik') {
-                    if (!this.activeTrial) return 'No active trial · start a trial to plot its readings';
-                    return 'Readings of ' + this.activeTrial.name + ' · updated every time you sync' + (this.cur ? ' · latest Trial ' + this.curNoPad : '');
-                }
-                if (this.view === 'riwayat') return 'Every trial with its automatic evaluation notes' + (this.activeTrial ? ' — ' + this.activeTrial.name : '') + '.';
-                if (this.view === 'evaluasi') return 'History of all completed drinking water trials.';
-                if (this.view === 'sinkron') return 'Name your samples and the data received from the device.';
                 if (!this.activeTrial) return 'No active trial · start a trial to begin monitoring';
                 if (!this.cur) return 'Sample ' + this.activeTrial.name + ' · waiting for the first reading';
                 return 'Sample ' + this.activeTrial.name + ' · ' + this.total + (this.total === 1 ? ' trial' : ' trials') + ' · latest data from Trial ' + this.curNoPad;
@@ -1168,6 +1275,47 @@
                 }
             },
 
+            // Pembaruan otomatis: sama dengan Sync, tetapi diam-diam (tanpa toast, spinner,
+            // atau mengulang animasi grafik). Tombol Sync tetap bisa dipakai.
+            async ambilDataBaru() {
+                const sibuk = () => this.sync === 'loading' || this.power !== 'on' || this.trialStarting;
+                if (mengambilData || document.hidden || !this.online || sibuk()) return;
+                mengambilData = true;
+                try {
+                    const idLama = this.activeTrial ? this.activeTrial.id : null;
+                    const terakhir = this.trials[this.trials.length - 1];
+                    const sejak = this.activeTrial && terakhir
+                        ? { sejak_trial: idLama, sejak_nomor: terakhir.no }
+                        : {};
+                    const json = await kirim(this.urls.sinkron, sejak);
+                    // Sync manual atau pergantian trial terjadi selagi menunggu: abaikan balasan ini.
+                    if (sibuk() || (this.activeTrial ? this.activeTrial.id : null) !== idLama) return;
+                    this.terapkanPerangkat(json.perangkat);
+                    const aktif = json.active_trial || null;
+                    if (!aktif) {
+                        // Trial diakhiri dari perangkat lain; data yang tampil dibiarkan.
+                        if (idLama !== null) { this.activeTrial = null; await this.muatRiwayat(); }
+                        return;
+                    }
+                    if (json.mode === 'tambahan') {
+                        const batas = this.trials.length ? this.trials[this.trials.length - 1].no : 0;
+                        const baru = json.percobaan_baru.filter((t) => t.no > batas);
+                        if (!baru.length) return;
+                        this.trials = this.trials.concat(baru);
+                    } else {
+                        if (aktif.id === idLama && !json.percobaan.length) return;
+                        this.trials = json.percobaan;
+                    }
+                    this.activeTrial = aktif;
+                    this.newTrialStarted = false;
+                    if (aktif.id !== idLama) await this.muatRiwayat();
+                } catch (e) {
+                    if (e.data && e.data.perangkat) this.terapkanPerangkat(e.data.perangkat);
+                } finally {
+                    mengambilData = false;
+                }
+            },
+
             async doSync() {
                 if (this.sync === 'loading' || this.power !== 'on') return;
                 this.sync = 'loading';
@@ -1241,8 +1389,8 @@
                     baik: e.baik, evaluasi: e.text,
                     rows: SENSORS.map((s) => {
                         const v = t[s.key];
-                        const lv = level(s, v);
-                        return { key: s.key, nama: s.nama, val: withUnit(s, v) + arrowFor(s, v, lv), range: s.range, status: LV[lv].label, lv };
+                        const lv = level(s, v, t);
+                        return { key: s.key, nama: s.nama, val: withUnit(s, v) + arrowFor(s, v, lv, t), range: rangeFor(s, t), status: LV[lv].label, lv };
                     }),
                     noPrev: idx <= 0,
                     noNext: idx >= this.trials.length - 1,
@@ -1313,7 +1461,7 @@
                 const dec = (str.split('.')[1] || '').length;
                 if (!isFinite(target) || reduceMotion()) {
                     el.textContent = str;
-                    shown = target;
+                    shown = isFinite(target) ? target : null;
                     return;
                 }
                 const from = shown === null ? 0 : shown;
