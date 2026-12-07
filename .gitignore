@@ -25,3 +25,11 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# local AI-assistant tooling (regenerate with: php artisan boost:install)
+/.agents/
+/.claude/
+/.mcp.json
+/AGENTS.md
+/CLAUDE.md
+/boost.json
