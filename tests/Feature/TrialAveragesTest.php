@@ -35,7 +35,7 @@ class TrialAveragesTest extends TestCase
             ]);
         }
 
-        $this->assertSame(['ph' => 7.5, 'tds' => 350.0, 'kekeruhan' => 3.0, 'suhu' => 27.0], $trial->rataRata());
+        $this->assertSame(['ph' => 7.5, 'tds' => 350.0, 'kekeruhan' => 3.0, 'suhu' => 27.0, 'suhu_ruang' => null], $trial->rataRata());
     }
 
     private function completedTrial(string $name): Trial

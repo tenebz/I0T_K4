@@ -77,11 +77,11 @@ class DashboardLiquidMotionTest extends TestCase
         $response->assertSee('<template x-if="view === \'grafik\'">', false);
         $response->assertSee("go('grafik', 'grafik', null)", false);
 
-        // The chart controls sit inside the new view, not in the Dashboard view.
+        // The chart view switch sits inside the new view, not in the Dashboard view.
         $dashboardView = strpos($html, "x-if=\"view === 'dashboard'\"");
         $chartView = strpos($html, "x-if=\"view === 'grafik'\"");
         $historyView = strpos($html, "x-if=\"view === 'riwayat'\"");
-        $chartControls = strpos($html, 'id="pilih-sensor"');
+        $chartControls = strpos($html, 'aria-label="Chart view mode"');
         $this->assertNotFalse($chartControls);
         $this->assertGreaterThan($chartView, $chartControls);
         $this->assertLessThan($historyView, $chartControls);
@@ -108,12 +108,13 @@ class DashboardLiquidMotionTest extends TestCase
         $response->assertSee('Data terakhir:');
         $response->assertSee('Single sensor');
         $response->assertSee('All (2×2)');
-        $response->assertSee('Eligibility / Pass rate');
+        $response->assertSee('Pass rate');
         $response->assertSee('End This Trial');
         $response->assertSee('Drinking Water Trial History');
         $response->assertSee('Avg. Turbidity (NTU)');
-        $response->assertSee('<option value="kekeruhan">Turbidity</option>', false);
-        $response->assertSee('<option value="suhu">Temperature</option>', false);
+        // The sensor picker is a row of buttons filled from the sensor list.
+        $response->assertSee('aria-label="Select sensor"', false);
+        $response->assertSee('x-text="s.nama"', false);
         $response->assertSee('x-countup', false);
         $response->assertSee(':data-x0="c.x0" :data-x1="c.x1"', false);
         $response->assertSee('showInputDetected && entered', false);
