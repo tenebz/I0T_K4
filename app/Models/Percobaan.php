@@ -9,7 +9,7 @@ class Percobaan extends Model
 {
     protected $table = 'percobaan';
 
-    protected $fillable = ['perangkat_id', 'trial_id', 'nomor', 'diukur_pada', 'ph', 'tds', 'kekeruhan', 'suhu'];
+    protected $fillable = ['perangkat_id', 'trial_id', 'nomor', 'diukur_pada', 'ph', 'tds', 'kekeruhan', 'suhu', 'suhu_ruang', 'kelembapan'];
 
     protected function casts(): array
     {
@@ -19,6 +19,8 @@ class Percobaan extends Model
             'tds' => 'float',
             'kekeruhan' => 'float',
             'suhu' => 'float',
+            'suhu_ruang' => 'float',
+            'kelembapan' => 'float',
         ];
     }
 
@@ -46,6 +48,8 @@ class Percobaan extends Model
             'tds' => $this->tds,
             'kekeruhan' => $this->kekeruhan,
             'suhu' => $this->suhu,
+            'suhu_ruang' => $this->suhu_ruang,
+            'kelembapan' => $this->kelembapan,
             'trial_id' => $this->trial_id,
         ];
     }

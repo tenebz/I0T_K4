@@ -17,14 +17,18 @@ class PercobaanController extends Controller
         return response()->json(['percobaan' => Perangkat::utama()->pembacaanTanpaNama()]);
     }
 
-    /** Alat IoT mengirim satu hasil pembacaan 4 sensor. */
+    /** Alat IoT mengirim satu hasil pembacaan sensor (pH dan suhu wajib; TDS dan kekeruhan opsional). */
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
             'ph' => ['required', 'numeric', 'between:0,14'],
-            'tds' => ['required', 'numeric', 'min:0'],
-            'kekeruhan' => ['required', 'numeric', 'min:0'],
+            // Boleh kosong: alat yang belum punya sensornya tidak boleh mengirim angka palsu.
+            'tds' => ['nullable', 'numeric', 'min:0'],
+            'kekeruhan' => ['nullable', 'numeric', 'min:0'],
             'suhu' => ['required', 'numeric', 'between:-10,100'],
+            // DHT11 (udara sekitar alat), opsional. Rentang DHT11: 0–50 °C, 20–90 %RH.
+            'suhu_ruang' => ['nullable', 'numeric', 'between:-40,80'],
+            'kelembapan' => ['nullable', 'numeric', 'between:0,100'],
             'diukur_pada' => ['nullable', 'date'],
         ]);
 
@@ -52,9 +56,11 @@ class PercobaanController extends Controller
                 ? Carbon::parse($data['diukur_pada'], config('kualitas_air.zona_waktu'))->utc()
                 : now(),
             'ph' => $data['ph'],
-            'tds' => $data['tds'],
-            'kekeruhan' => $data['kekeruhan'],
+            'tds' => $data['tds'] ?? null,
+            'kekeruhan' => $data['kekeruhan'] ?? null,
             'suhu' => $data['suhu'],
+            'suhu_ruang' => $data['suhu_ruang'] ?? null,
+            'kelembapan' => $data['kelembapan'] ?? null,
         ]);
 
         return response()->json(['percobaan' => $percobaan->untukDashboard()], 201);

@@ -35,9 +35,9 @@ return [
         ],
         'tds' => [
             'nama' => 'TDS', 'satuan' => 'ppm', 'desimal' => 0,
-            'min' => null, 'max' => 500, 'ketat' => true,
-            'waspada_bawah' => null, 'waspada_atas' => 450,
-            'rentang' => '< 500 ppm',
+            'min' => null, 'max' => 300, 'ketat' => true,
+            'waspada_bawah' => null, 'waspada_atas' => 270,
+            'rentang' => '< 300 ppm',
         ],
         'kekeruhan' => [
             'nama' => 'Turbidity', 'satuan' => 'NTU', 'desimal' => 1,
@@ -50,6 +50,12 @@ return [
             'min' => 25, 'max' => 30, 'ketat' => false,
             'waspada_bawah' => 25.5, 'waspada_atas' => 29.5,
             'rentang' => '25–30 °C',
+            // Bila alat mengirim suhu ruang (DHT11), suhu air dinilai dari selisihnya dengan
+            // suhu ruang (sama dengan LED di alat) dan batas 25–30 di atas tidak dipakai.
+            // Tanpa suhu ruang (data lama / DHT11 putus) batas 25–30 tetap berlaku.
+            // Normal bila suhu air ada di antara (suhu ruang − selisih_bawah) dan (suhu ruang + selisih_atas).
+            'selisih_atas' => 3.0,
+            'selisih_bawah' => 3.0,
         ],
     ],
 
