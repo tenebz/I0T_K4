@@ -73,8 +73,6 @@ php artisan migrate --seed  # buat tabel + data contoh
 php artisan serve
 ```
 
-Buka <http://localhost:8000>.
-
 Ingin langsung melihat trial yang sedang berjalan beserta grafiknya?
 
 ```bash
